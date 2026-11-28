@@ -153,9 +153,59 @@
     transform: translateY(-8px);
 }
 
-/* Smooth HTML scroll */
+/* Enhanced Root & Typography Sizing (+2 points increase for clear readability) */
 html {
     scroll-behavior: smooth;
+    font-size: 18px; /* +2 points base increase (from 16px/12pt to 18px/14pt) */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+body {
+    font-size: 1rem;
+    line-height: 1.6;
+    letter-spacing: 0.01em;
+}
+
+/* Ensure all small text and badges are clearly visible */
+.text-xs {
+    font-size: 0.825rem !important; /* ~15px instead of 12px */
+    line-height: 1.45;
+}
+
+.text-sm {
+    font-size: 0.95rem !important; /* ~17.1px instead of 14px */
+    line-height: 1.5;
+}
+
+.text-base {
+    font-size: 1.05rem !important; /* ~18.9px instead of 16px */
+    line-height: 1.6;
+}
+
+/* Service & Course Card Descriptions readability */
+.service-catalog-item p,
+.service-card p,
+.course-card p {
+    font-size: 0.9rem !important;
+    line-height: 1.6;
+}
+
+/* Navigation Link text size */
+.nav-link {
+    font-size: 0.925rem !important;
+    font-weight: 600;
+}
+
+/* Top bar text boost */
+.bg-primary-900 {
+    font-size: 0.85rem !important;
+}
+
+/* Button & Badge text size */
+.add-to-inquiry-btn {
+    font-size: 0.825rem !important;
+    padding: 0.35rem 0.75rem !important;
 }
 
 /* Custom Scrollbar */
