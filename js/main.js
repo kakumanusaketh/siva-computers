@@ -234,6 +234,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // ===== 10. Inquiry Cart Feature =====
     const inquiryCart = new Set();
     const cartCountBadge = document.getElementById('cart-count-badge');
+    const cartCountBadgeMobile = document.getElementById('cart-count-badge-mobile');
     const cartFloatingBtn = document.getElementById('cart-floating-btn');
     const cartModal = document.getElementById('cart-modal');
     const cartItemsList = document.getElementById('cart-items-list');
@@ -243,6 +244,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function updateCartUI() {
         const count = inquiryCart.size;
         if (cartCountBadge) cartCountBadge.textContent = count;
+        if (cartCountBadgeMobile) cartCountBadgeMobile.textContent = count;
         if (cartFloatingBtn) {
             if (count > 0) {
                 cartFloatingBtn.classList.remove('hidden');
@@ -706,6 +708,8 @@ document.addEventListener('DOMContentLoaded', function () {
         'Inquiry Cart': 'విచారణ కార్ట్',
         'Chat on WhatsApp': 'WhatsAppలో చాట్ చేయండి',
         'SERVICES ACTIVE': 'సేవలు అందుబాటులో ఉన్నాయి',
+        'Search services, courses...': 'సేవలు, కోర్సులను వెతకండి...',
+        'Search Services, Courses & FAQs': 'సేవలు, కోర్సులు & ప్రశ్నలను వెతకండి',
 
         // Top Header & Info
         'Established 1999 • 27+ Years of Trusted Digital Services': 'స్థాపన 1999 • 27+ సంవత్సరాల నమ్మకమైన డిజిటల్ సేవలు',
@@ -867,8 +871,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     // Check if any key exists as a substring
                     for (const [en, te] of Object.entries(teluguDict)) {
                         if (en.length > 3 && raw.includes(en)) {
-                            raw_replaced = node.nodeValue.split(en).join(te);
-                            node.nodeValue = raw_replaced;
+                            const rawReplaced = node.nodeValue.split(en).join(te);
+                            node.nodeValue = rawReplaced;
                         }
                     }
                 }
@@ -954,4 +958,431 @@ document.addEventListener('DOMContentLoaded', function () {
             applyLanguage(currentLang === 'en' ? 'te' : 'en');
         });
     }
+
+    // ===== 17. SITE-WIDE ACCESSIBLE SEARCH FEATURE =====
+    const searchModal = document.getElementById('search-modal');
+    const searchInput = document.getElementById('site-search-input');
+    const searchClear = document.getElementById('site-search-clear');
+    const searchResultsEl = document.getElementById('search-results');
+    const searchStatusEl = document.getElementById('search-status');
+    const closeSearchModalBtn = document.getElementById('close-search-modal');
+    const searchToggleDesktop = document.getElementById('search-toggle-desktop');
+    const searchToggleMobile = document.getElementById('search-toggle-mobile');
+    const searchChips = document.querySelectorAll('.search-chip');
+
+    let lastSearchOpener = null;
+    let selectedResultIndex = -1;
+
+    const categoryMeta = {
+        'prints-works': { label: 'Prints & General Works', icon: 'fa-print', badgeClass: 'bg-blue-100 text-blue-700' },
+        'estamps-affidavits': { label: 'E-Stamps & Notary Affidavits', icon: 'fa-stamp', badgeClass: 'bg-amber-100 text-amber-800' },
+        'csc-works': { label: 'CSC Works & Digi Seva', icon: 'fa-landmark', badgeClass: 'bg-green-100 text-green-700' },
+        'bulk-services': { label: 'Bulk Calls, WhatsApp & Ai Posters', icon: 'fa-bullhorn', badgeClass: 'bg-purple-100 text-purple-700' },
+        'courses': { label: 'Computer Courses (SiCE)', icon: 'fa-graduation-cap', badgeClass: 'bg-indigo-100 text-indigo-700' },
+        'keyboard-typing': { label: 'Telugu & Hindi Keyboard Typing', icon: 'fa-keyboard', badgeClass: 'bg-teal-100 text-teal-700' },
+        'faq': { label: 'FAQ', icon: 'fa-circle-question', badgeClass: 'bg-gray-200 text-gray-700' },
+        'location': { label: 'Location & Building', icon: 'fa-map-marker-alt', badgeClass: 'bg-red-100 text-red-700' },
+        'contact': { label: 'Contact & Inquiries', icon: 'fa-phone-alt', badgeClass: 'bg-sky-100 text-sky-700' }
+    };
+
+    const synonymBoost = {
+        'epf': 'provident fund pf uan withdrawal pension claim kyc transfer',
+        'translation': 'telugu english convert document translate అనువాదం',
+        'xerox': 'color photocopy print b/w copy photostat జిరాక్స్',
+        'stamp': 'non-judicial rental lease agreement bond affidavit notary',
+        'typing': 'telugu hindi anuscript anu script apple doe keyboard టైపింగ్',
+        'tally': 'erp 9.0 prime gst accounting billing ట్యాలీ',
+        'poster': 'ai design flyer banner greeting graphic పోస్టర్లు',
+        'pan': 'aadhaar seeding pvc card passport identity'
+    };
+
+    function buildSearchIndex() {
+        const items = [];
+
+        // 1. Services across Prints, E-Stamps, CSC, Bulk
+        document.querySelectorAll('.service-catalog-item').forEach(card => {
+            const section = card.closest('section[id]');
+            const secId = section ? section.id : 'csc-works';
+            const titleEl = card.querySelector('h3, h4');
+            const descEl = card.querySelector('p');
+            const inquiryBtn = card.querySelector('.add-to-inquiry-btn');
+            const title = titleEl ? titleEl.textContent.trim() : '';
+            const desc = descEl ? descEl.textContent.trim() : '';
+            const inquiryTitle = inquiryBtn ? inquiryBtn.getAttribute('data-title') : '';
+            if (title) {
+                items.push({
+                    type: 'service',
+                    secId,
+                    title,
+                    desc,
+                    inquiryTitle,
+                    el: card,
+                    keywords: `${title} ${desc} ${secId}`.toLowerCase()
+                });
+            }
+        });
+
+        // 2. Computer Courses
+        document.querySelectorAll('.course-card').forEach(card => {
+            const title = card.querySelector('.course-title')?.textContent.trim() || '';
+            const desc = card.querySelector('.course-desc')?.textContent.trim() || '';
+            const syllabus = card.getAttribute('data-syllabus') || '';
+            const duration = card.querySelector('.course-duration')?.textContent.trim() || '';
+            const inquiryBtn = card.querySelector('.add-to-inquiry-btn');
+            const inquiryTitle = inquiryBtn ? inquiryBtn.getAttribute('data-title') : '';
+            if (title) {
+                items.push({
+                    type: 'course',
+                    secId: 'courses',
+                    title,
+                    desc: duration ? `${duration} — ${desc}` : desc,
+                    inquiryTitle,
+                    el: card,
+                    keywords: `${title} ${desc} ${syllabus} ${duration} sics sices course`.toLowerCase()
+                });
+            }
+        });
+
+        // 3. Keyboard Typing Section
+        const typingSec = document.getElementById('keyboard-typing');
+        if (typingSec) {
+            items.push({
+                type: 'typing',
+                secId: 'keyboard-typing',
+                title: 'Telugu & Hindi Keyboard Typing (Anu Script - Apple & DOE Keyboards)',
+                desc: '100% hands-on keyboard typing training using Anu Script with Apple & DOE keyboards only for courts, Secretariat, and DTP.',
+                inquiryTitle: 'Telugu & Hindi Keyboard Typing (Anu Script)',
+                el: typingSec,
+                keywords: 'telugu hindi keyboard typing anuscript anu script apple doe speed court dtp టైపింగ్'
+            });
+        }
+
+        // 4. FAQ items
+        document.querySelectorAll('#faq .faq-item').forEach(faq => {
+            const q = faq.querySelector('.faq-question span')?.textContent.trim() || '';
+            const a = faq.querySelector('.faq-answer')?.textContent.trim() || '';
+            if (q) {
+                items.push({
+                    type: 'faq',
+                    secId: 'faq',
+                    title: q,
+                    desc: a,
+                    inquiryTitle: '',
+                    el: faq,
+                    keywords: `${q} ${a} faq question help`.toLowerCase()
+                });
+            }
+        });
+
+        // 5. Location & Contact
+        const locSec = document.getElementById('location');
+        if (locSec) {
+            items.push({
+                type: 'info',
+                secId: 'location',
+                title: 'Center Location, Address & Google Maps',
+                desc: 'Backside of Amaron Battery building, Masjid Center, Main Road, Piduguralla - 522413, Palnadu District.',
+                inquiryTitle: '',
+                el: locSec,
+                keywords: 'location address map piduguralla amaron battery masjid center building directions'
+            });
+        }
+
+        const contactSec = document.getElementById('contact');
+        if (contactSec) {
+            items.push({
+                type: 'info',
+                secId: 'contact',
+                title: 'Contact, Timings, Phone & WhatsApp Inquiry',
+                desc: 'Phone: 8511 204 304 / 9866 204 304 • Open Mon-Sat 7:30 AM - 8:30 PM, Sun 8:00 AM - 1:00 PM.',
+                inquiryTitle: '',
+                el: contactSec,
+                keywords: 'contact phone number whatsapp email timings hours 8511204304 9866204304'
+            });
+        }
+
+        // Attach synonym expansions
+        items.forEach(item => {
+            for (const [key, extra] of Object.entries(synonymBoost)) {
+                if (item.keywords.includes(key)) {
+                    item.keywords += ' ' + extra;
+                }
+            }
+        });
+
+        return items;
+    }
+
+    let searchIndex = null;
+
+    function escapeHtml(str) {
+        return str.replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+    }
+
+    function highlightMatch(text, query) {
+        const safe = escapeHtml(text);
+        if (!query) return safe;
+        const terms = query.trim().split(/\s+/).filter(Boolean).map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+        if (terms.length === 0) return safe;
+        const regex = new RegExp(`(${terms.join('|')})`, 'gi');
+        return safe.replace(regex, '<mark class="bg-amber-200 text-primary-950 px-0.5 rounded font-semibold">$1</mark>');
+    }
+
+    function jumpToResult(item) {
+        closeSearchModal();
+
+        // If it's a filtered course card, reset filter to 'all' so card is visible
+        if (item.type === 'course') {
+            const allCourseBtn = document.querySelector('.course-filter[data-filter="all"]');
+            if (allCourseBtn) allCourseBtn.click();
+        }
+
+        // If it's an FAQ item, open its accordion
+        if (item.type === 'faq') {
+            document.querySelectorAll('#faq .faq-item').forEach(other => other.classList.remove('active'));
+            item.el.classList.add('active');
+        }
+
+        setTimeout(() => {
+            const navHeight = document.getElementById('navbar')?.offsetHeight || 80;
+            const rect = item.el.getBoundingClientRect();
+            const targetTop = window.scrollY + rect.top - navHeight - 24;
+            window.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+
+            // Visual pulse highlight
+            document.querySelectorAll('.search-highlight-flash').forEach(el => el.classList.remove('search-highlight-flash'));
+            item.el.classList.add('search-highlight-flash');
+            setTimeout(() => item.el.classList.remove('search-highlight-flash'), 2600);
+        }, 120);
+    }
+
+    function renderSearchResults(query) {
+        if (!searchResultsEl || !searchStatusEl) return;
+        if (!searchIndex) searchIndex = buildSearchIndex();
+
+        const trimmed = query.trim();
+        selectedResultIndex = -1;
+
+        if (searchClear) {
+            if (trimmed.length > 0) {
+                searchClear.classList.remove('hidden');
+                searchClear.classList.add('flex');
+            } else {
+                searchClear.classList.add('hidden');
+                searchClear.classList.remove('flex');
+            }
+        }
+
+        let matches;
+        if (!trimmed) {
+            // Show top featured items so user immediately discovers key services
+            matches = searchIndex.filter(i =>
+                ['Document Translations (Telugu to English & English to Telugu)',
+                 'High-Speed Color Xerox',
+                 'Authorized e-Stamp Services',
+                 'Digi Seva Service',
+                 'EPF / PF Services',
+                 'Ai Posters & Designing',
+                 'Tally Prime with GST',
+                 'Telugu & Hindi Keyboard Typing (Anu Script - Apple & DOE Keyboards)'].includes(i.title)
+            );
+            searchStatusEl.textContent = 'Featured Services & Courses — start typing to search everything on the site:';
+        } else {
+            const terms = trimmed.toLowerCase().split(/\s+/).filter(Boolean);
+            matches = searchIndex.filter(item => terms.every(term => item.keywords.includes(term)));
+            // Sort exact title matches higher
+            matches.sort((a, b) => {
+                const aTitle = a.title.toLowerCase().includes(trimmed.toLowerCase()) ? 1 : 0;
+                const bTitle = b.title.toLowerCase().includes(trimmed.toLowerCase()) ? 1 : 0;
+                return bTitle - aTitle;
+            });
+            searchStatusEl.textContent = matches.length > 0
+                ? `Found ${matches.length} matching result${matches.length === 1 ? '' : 's'} for "${trimmed}"`
+                : `No results found for "${trimmed}". Try searching "e-Stamp", "Xerox", "EPF", "Tally", or "Typing".`;
+        }
+
+        searchResultsEl.innerHTML = '';
+
+        if (matches.length === 0) {
+            searchResultsEl.innerHTML = `
+                <div class="text-center py-8 px-4">
+                    <div class="w-12 h-12 rounded-2xl bg-gray-100 text-gray-400 flex items-center justify-center text-xl mx-auto mb-3">
+                        <i class="fas fa-search"></i>
+                    </div>
+                    <p class="text-sm font-semibold text-gray-700 mb-1">No matching services or courses found</p>
+                    <p class="text-xs text-gray-500 mb-4">Need something specific? Message us directly on WhatsApp at 8511 204 304.</p>
+                    <a href="https://wa.me/918511204304?text=${encodeURIComponent('Hi Siva Type & Computers, I am looking for: ' + trimmed)}" target="_blank"
+                        class="inline-flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition-colors">
+                        <i class="fab fa-whatsapp"></i> Ask on WhatsApp
+                    </a>
+                </div>
+            `;
+            return;
+        }
+
+        matches.slice(0, 20).forEach((item, idx) => {
+            const meta = categoryMeta[item.secId] || { label: 'Service', icon: 'fa-star', badgeClass: 'bg-gray-100 text-gray-700' };
+            const row = document.createElement('div');
+            row.className = 'search-result-item p-3.5 rounded-2xl border border-gray-200 bg-white hover:border-primary-400 hover:bg-primary-50/40 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer';
+            row.setAttribute('tabindex', '0');
+            row.setAttribute('role', 'button');
+            row.setAttribute('data-result-index', idx);
+
+            const inCart = item.inquiryTitle && inquiryCart.has(item.inquiryTitle);
+            const inquiryActionHtml = item.inquiryTitle
+                ? `<button type="button" class="search-inquiry-btn flex-shrink-0 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors ${inCart ? 'bg-green-700 text-white' : 'bg-primary-600 hover:bg-primary-700 text-white'}" data-title="${escapeHtml(item.inquiryTitle)}">
+                    ${inCart ? '<i class="fas fa-check mr-1"></i>In Cart' : '<i class="fas fa-plus-circle mr-1"></i>Inquiry'}
+                   </button>`
+                : '';
+
+            row.innerHTML = `
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2 mb-1 flex-wrap">
+                        <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full ${meta.badgeClass}">
+                            <i class="fas ${meta.icon}"></i> ${escapeHtml(meta.label)}
+                        </span>
+                    </div>
+                    <h4 class="font-heading font-bold text-sm text-primary-700 leading-snug">${highlightMatch(item.title, trimmed)}</h4>
+                    <p class="text-xs text-gray-600 line-clamp-2 mt-0.5 leading-relaxed">${highlightMatch(item.desc, trimmed)}</p>
+                </div>
+                <div class="flex items-center gap-2 flex-shrink-0">
+                    ${inquiryActionHtml}
+                    <span class="text-xs font-bold text-accent-600 flex items-center gap-1 px-2 py-1">
+                        View <i class="fas fa-arrow-right text-[10px]"></i>
+                    </span>
+                </div>
+            `;
+
+            row.addEventListener('click', (e) => {
+                const inqBtn = e.target.closest('.search-inquiry-btn');
+                if (inqBtn) {
+                    e.stopPropagation();
+                    const t = inqBtn.getAttribute('data-title');
+                    if (inquiryCart.has(t)) {
+                        inquiryCart.delete(t);
+                        inqBtn.innerHTML = '<i class="fas fa-plus-circle mr-1"></i>Inquiry';
+                        inqBtn.classList.remove('bg-green-700');
+                        inqBtn.classList.add('bg-primary-600', 'hover:bg-primary-700');
+                    } else {
+                        inquiryCart.add(t);
+                        inqBtn.innerHTML = '<i class="fas fa-check mr-1"></i>In Cart';
+                        inqBtn.classList.remove('bg-primary-600', 'hover:bg-primary-700');
+                        inqBtn.classList.add('bg-green-700');
+                    }
+                    updateCartUI();
+                    return;
+                }
+                jumpToResult(item);
+            });
+
+            row.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    jumpToResult(item);
+                }
+            });
+
+            searchResultsEl.appendChild(row);
+        });
+    }
+
+    function openSearchModal(opener) {
+        if (!searchModal) return;
+        lastSearchOpener = opener || document.activeElement;
+        searchModal.classList.remove('hidden');
+        searchModal.classList.add('flex');
+        document.body.style.overflow = 'hidden';
+        renderSearchResults(searchInput ? searchInput.value : '');
+        setTimeout(() => {
+            if (searchInput) searchInput.focus();
+        }, 50);
+    }
+
+    function closeSearchModal() {
+        if (!searchModal) return;
+        searchModal.classList.add('hidden');
+        searchModal.classList.remove('flex');
+        document.body.style.overflow = 'auto';
+        if (lastSearchOpener && typeof lastSearchOpener.focus === 'function') {
+            lastSearchOpener.focus();
+        }
+    }
+
+    if (searchToggleDesktop) {
+        searchToggleDesktop.addEventListener('click', () => openSearchModal(searchToggleDesktop));
+    }
+    if (searchToggleMobile) {
+        searchToggleMobile.addEventListener('click', () => openSearchModal(searchToggleMobile));
+    }
+    if (closeSearchModalBtn) {
+        closeSearchModalBtn.addEventListener('click', closeSearchModal);
+    }
+    if (searchModal) {
+        searchModal.addEventListener('click', (e) => {
+            if (e.target === searchModal) closeSearchModal();
+        });
+    }
+    if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+            renderSearchResults(e.target.value);
+        });
+        searchInput.addEventListener('keydown', (e) => {
+            const rows = searchResultsEl ? Array.from(searchResultsEl.querySelectorAll('.search-result-item')) : [];
+            if (rows.length === 0) return;
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                selectedResultIndex = (selectedResultIndex + 1) % rows.length;
+                rows.forEach((r, idx) => r.classList.toggle('is-selected', idx === selectedResultIndex));
+                rows[selectedResultIndex].scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                selectedResultIndex = (selectedResultIndex - 1 + rows.length) % rows.length;
+                rows.forEach((r, idx) => r.classList.toggle('is-selected', idx === selectedResultIndex));
+                rows[selectedResultIndex].scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'Enter' && selectedResultIndex >= 0) {
+                e.preventDefault();
+                rows[selectedResultIndex].click();
+            }
+        });
+    }
+    if (searchClear && searchInput) {
+        searchClear.addEventListener('click', () => {
+            searchInput.value = '';
+            renderSearchResults('');
+            searchInput.focus();
+        });
+    }
+    searchChips.forEach(chip => {
+        chip.addEventListener('click', () => {
+            const q = chip.getAttribute('data-query') || '';
+            if (searchInput) {
+                searchInput.value = q;
+                renderSearchResults(q);
+                searchInput.focus();
+            }
+        });
+    });
+
+    // Global keyboard shortcuts: Ctrl+K / Cmd+K or '/' opens search, Escape closes search
+    document.addEventListener('keydown', (e) => {
+        const tag = document.activeElement?.tagName;
+        const isTypingField = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+            e.preventDefault();
+            if (searchModal && !searchModal.classList.contains('hidden')) {
+                closeSearchModal();
+            } else {
+                openSearchModal(document.activeElement);
+            }
+        } else if (e.key === '/' && !isTypingField && searchModal && searchModal.classList.contains('hidden')) {
+            e.preventDefault();
+            openSearchModal(document.activeElement);
+        } else if (e.key === 'Escape' && searchModal && !searchModal.classList.contains('hidden')) {
+            closeSearchModal();
+        }
+    });
 });
