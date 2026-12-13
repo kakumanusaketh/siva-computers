@@ -9,7 +9,7 @@ document.addEventListener('DOMContentLoaded', function () {
             easing: 'ease-out-cubic',
             once: true,
             offset: 50,
-            disable: window.innerWidth < 640 ? 'phone' : false
+            disable: () => window.innerWidth < 1024
         });
     }
 
@@ -23,7 +23,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const scrollPercent = (scrollTop / docHeight) * 100;
                 scrollProgress.style.width = scrollPercent + '%';
             }
-        });
+        }, { passive: true });
     }
 
     // ===== 3. Sticky Navbar Shadow Enhancement =====
@@ -37,7 +37,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 navbar.classList.remove('shadow-lg', 'bg-white/98');
                 navbar.classList.add('shadow-sm');
             }
-        });
+        }, { passive: true });
     }
 
     // ===== 4. Mobile Menu Drawer Toggle =====
@@ -87,7 +87,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     }
-    window.addEventListener('scroll', highlightNav);
+    window.addEventListener('scroll', highlightNav, { passive: true });
 
     // ===== 6. Animated Number Counters =====
     const counters = document.querySelectorAll('.counter');
@@ -119,7 +119,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     }
-    window.addEventListener('scroll', checkCounters);
+    window.addEventListener('scroll', checkCounters, { passive: true });
     checkCounters();
 
     // ===== 7. Dynamic Typewriter Effect =====
@@ -275,8 +275,10 @@ document.addEventListener('DOMContentLoaded', function () {
             const title = btn.getAttribute('data-title');
             if (inquiryCart.has(title)) {
                 inquiryCart.delete(title);
+                if (typeof showToast === 'function') showToast(`Removed "${title}" from Inquiry List`, false);
             } else {
                 inquiryCart.add(title);
+                if (typeof showToast === 'function') showToast(`Added "${title}" to Inquiry List`, true);
             }
             updateCartUI();
         });
@@ -543,7 +545,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 backToTop.classList.add('hidden');
                 backToTop.classList.remove('flex');
             }
-        });
+        }, { passive: true });
         backToTop.addEventListener('click', () => {
             window.scrollTo({ top: 0, behavior: 'smooth' });
         });
@@ -596,7 +598,33 @@ document.addEventListener('DOMContentLoaded', function () {
             particles.push(new Particle());
         }
 
+        let particlesVisible = true;
+        let particleAnimId = null;
+
+        if ('IntersectionObserver' in window && canvas.parentElement) {
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    const wasVisible = particlesVisible;
+                    particlesVisible = entry.isIntersecting;
+                    if (particlesVisible && !wasVisible && !document.hidden) {
+                        renderParticles();
+                    }
+                });
+            }, { threshold: 0 });
+            observer.observe(canvas.parentElement);
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && particlesVisible) {
+                renderParticles();
+            }
+        });
+
         function renderParticles() {
+            if (!particlesVisible || document.hidden) {
+                particleAnimId = null;
+                return;
+            }
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
             // Connect nearby particles
@@ -621,7 +649,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 p.draw();
             });
 
-            requestAnimationFrame(renderParticles);
+            particleAnimId = requestAnimationFrame(renderParticles);
         }
         renderParticles();
     }
@@ -737,7 +765,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // Section Badges & Headings
         'ABOUT SIVA TYPE & COMPUTERS': 'శివ టైప్ & కంప్యూటర్స్ గురించి',
-        'Leading Digital Citizen Services & SiCE Computer Education in Palnadu': 'పల్నాడులో ప్రముఖ డిజిటల్ పౌర సేవలు & SiCE కంప్యూటర్ విద్య',
+        'Digital Citizen Services & SiCE Computer Institute in Piduguralla, Palnadu': 'పిడుగురాళ్ల (పల్నాడు)లో డిజిటల్ పౌర సేవలు & SiCE కంప్యూటర్ ఇన్‌స్టిట్యూట్',
         'OUR COMPLETE CAPABILITIES': 'మా సమగ్ర సామర్థ్యాలు',
         'Prints & General Works': 'ప్రింట్లు & సాధారణ పనులు',
         'Fast turnaround commercial printing, typing, binding, and official document translation services in Piduguralla.': 'పిడుగురాళ్లలో వేగవంతమైన కమర్షియల్ ప్రింటింగ్, టైపింగ్, బైండింగ్, మరియు అధికారిక డాక్యుమెంట్ అనువాద సేవలు.',
@@ -901,12 +929,15 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // Trigger Google Translate engine to translate any remaining paragraphs and dynamic elements
-    function triggerGoogleTranslate(lang) {
+    function triggerGoogleTranslate(lang, attempt = 0) {
         const combo = document.querySelector('.goog-te-combo');
         if (combo) {
             combo.value = lang;
             combo.dispatchEvent(new Event('change'));
             return true;
+        }
+        if (attempt < 6) {
+            setTimeout(() => triggerGoogleTranslate(lang, attempt + 1), 350);
         }
         return false;
     }
@@ -914,6 +945,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function applyLanguage(lang) {
         currentLang = lang;
         localStorage.setItem('stc-lang', lang);
+        document.documentElement.lang = lang === 'te' ? 'te' : 'en';
 
         // Update toggle button labels
         if (langLabel) {
@@ -934,10 +966,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // 3. Update document title
         if (lang === 'te') {
-            document.title = 'శివ టైప్ & కంప్యూటర్స్ | అన్ని డిజిటల్ సేవలు, CSC & SiCE కంప్యూటర్ కోచింగ్ | పిడుగురాళ్ల';
+            document.title = 'శివ టైప్ & కంప్యూటర్స్ పిడుగురాళ్ల, పల్నాడు | డిజిటల్ సేవలు & కంప్యూటర్ కోర్సులు';
             document.body.classList.add('font-telugu');
         } else {
-            document.title = 'Siva Type & Computers | All Digital Services, CSC & SiCE Computer Coaching | Piduguralla';
+            document.title = 'Siva Type & Computers Piduguralla, Palnadu | Digital Services & Computer Courses';
             document.body.classList.remove('font-telugu');
         }
     }
@@ -1385,4 +1417,223 @@ document.addEventListener('DOMContentLoaded', function () {
             closeSearchModal();
         }
     });
+
+    // ===== 18. NON-INTRUSIVE TOAST NOTIFICATION =====
+    const toastEl = document.getElementById('stc-toast');
+    const toastMsgEl = document.getElementById('stc-toast-msg');
+    const toastCartBtn = document.getElementById('stc-toast-cart-btn');
+    let toastTimer = null;
+
+    function showToast(msg, showCartBtn = false) {
+        if (!toastEl || !toastMsgEl) return;
+        toastMsgEl.textContent = msg;
+        if (toastCartBtn) {
+            toastCartBtn.classList.toggle('hidden', !showCartBtn);
+        }
+        toastEl.classList.remove('hidden');
+        toastEl.classList.add('flex');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+            toastEl.classList.add('hidden');
+            toastEl.classList.remove('flex');
+        }, 3200);
+    }
+
+    if (toastCartBtn) {
+        toastCartBtn.addEventListener('click', () => {
+            if (toastEl) {
+                toastEl.classList.add('hidden');
+                toastEl.classList.remove('flex');
+            }
+            const headerCart = document.getElementById('header-cart-btn');
+            if (headerCart) headerCart.click();
+        });
+    }
+
+    // ===== 19. SCOPED CSC CATEGORY FILTERING =====
+    const cscFilterBtns = document.querySelectorAll('.csc-filter-btn');
+    const cscItems = document.querySelectorAll('#csc-works .csc-item');
+    cscFilterBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            cscFilterBtns.forEach(b => {
+                b.classList.remove('active', 'bg-primary-600', 'text-white', 'shadow-sm');
+                b.classList.add('bg-white', 'text-gray-700', 'border', 'border-gray-200');
+            });
+            btn.classList.add('active', 'bg-primary-600', 'text-white', 'shadow-sm');
+            btn.classList.remove('bg-white', 'text-gray-700', 'border', 'border-gray-200');
+
+            const target = btn.getAttribute('data-csc-filter');
+            cscItems.forEach(card => {
+                const cat = card.getAttribute('data-csc-cat');
+                card.style.display = (target === 'all' || cat === target) ? 'flex' : 'none';
+            });
+        });
+    });
+
+    // ===== 20. INTERACTIVE "BEFORE YOU VISIT" DOCUMENT CHECKLIST =====
+    const docChecklists = {
+        pan: {
+            title: 'PAN Card Application & Aadhaar Seeding',
+            badge: 'Counter Assistance Ready',
+            waText: 'Hi Siva Type & Computers, I want to confirm documents needed for PAN Card / Aadhaar seeding.',
+            items: [
+                'Original Aadhaar Card with active mobile number linked for OTP',
+                '2 recent passport-size colour photos (also taken on-spot at our counter)',
+                'Existing PAN card copy (if applying for correction or Aadhaar linking)',
+                'Mobile phone in hand for instant OTP confirmation'
+            ]
+        },
+        passport: {
+            title: 'Passport Online Application & PCC Help',
+            badge: 'Appointment Booking',
+            waText: 'Hi Siva Type & Computers, I need help with Passport online application / renewal.',
+            items: [
+                'Aadhaar Card and Voter ID / PAN Card for identity & address proof',
+                '10th Class / SSC Memo (mandatory for ECNR category verification at PSK)',
+                'Bank Passbook front page or Electricity Bill for address verification',
+                'Old Passport copy (if applying for renewal or Police Clearance Certificate)'
+            ]
+        },
+        aadhaar: {
+            title: 'e-Aadhaar PDF Download & Color PVC Smart Card Print',
+            badge: 'Instant PVC Print',
+            waText: 'Hi Siva Type & Computers, I want e-Aadhaar download & Color PVC card print.',
+            items: [
+                'Your 12-digit Aadhaar number or existing Aadhaar printout',
+                'Registered mobile number in hand to receive UIDAI OTP for download',
+                'Printed on crisp, water-resistant smart color PVC plastic card',
+                'Note: We provide download & PVC printing only (no Aadhaar updation)'
+            ]
+        },
+        epf: {
+            title: 'EPF / PF Withdrawal, Transfer, UAN & KYC Services',
+            badge: 'Online Assisted',
+            waText: 'Hi Siva Type & Computers, I need assistance with EPF / PF services.',
+            items: [
+                '12-digit UAN Number & EPFO portal password (or UAN activation via Aadhaar)',
+                'Aadhaar-linked mobile phone for EPFO OTP verification',
+                'Bank Account Passbook & IFSC details seeded with UAN',
+                'PAN Card copy (for Form 19/10C withdrawal, transfer, or e-Nomination)'
+            ]
+        },
+        estamp: {
+            title: 'Official e-Stamps, Rental Agreements & Notary Affidavits',
+            badge: 'Drafting & Printing',
+            waText: 'Hi Siva Type & Computers, I need e-Stamp / Notary Affidavit / Agreement work.',
+            items: [
+                'Aadhaar / ID details of both parties (First Party & Second Party)',
+                'Required stamp value (Rs. 20, Rs. 50, Rs. 100, or custom denomination)',
+                'Rental / Lease terms, monthly rent, advance, or affidavit purpose details',
+                'Printed cleanly with Telugu/English legal drafting ready for notary'
+            ]
+        },
+        translation: {
+            title: 'Document Translations (Telugu ↔ English)',
+            badge: 'Telugu ⇄ English',
+            waText: 'Hi Siva Type & Computers, I need Telugu-English document translation.',
+            items: [
+                'Clear original document or readable photocopy / PDF / WhatsApp scan',
+                'Exact English spellings of names, village/mandal, and survey numbers',
+                'Supports land deeds, ECs, court petitions, GO orders & certificates',
+                'Delivered printed & formatted clearly for official or legal submission'
+            ]
+        }
+    };
+
+    const docTabBtns = document.querySelectorAll('.doc-tab-btn');
+    const docTitleEl = document.getElementById('doc-panel-title');
+    const docBadgeEl = document.getElementById('doc-panel-badge');
+    const docListEl = document.getElementById('doc-panel-list');
+    const docWaEl = document.getElementById('doc-checklist-wa');
+
+    docTabBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-doc-key');
+            const data = docChecklists[key];
+            if (!data) return;
+
+            docTabBtns.forEach(b => {
+                b.classList.remove('active', 'bg-primary-600', 'text-white');
+                b.classList.add('bg-gray-100', 'text-gray-700');
+            });
+            btn.classList.add('active', 'bg-primary-600', 'text-white');
+            btn.classList.remove('bg-gray-100', 'text-gray-700');
+
+            if (docTitleEl) docTitleEl.textContent = data.title;
+            if (docBadgeEl) docBadgeEl.textContent = data.badge;
+            if (docWaEl) docWaEl.href = `https://wa.me/918511204304?text=${encodeURIComponent(data.waText)}`;
+            if (docListEl) {
+                docListEl.innerHTML = data.items
+                    .map(item => `<li class="flex items-start gap-2"><i class="fas fa-check-circle text-green-600 mt-0.5 flex-shrink-0"></i><span>${escapeHtml(item)}</span></li>`)
+                    .join('');
+            }
+        });
+    });
+
+    // ===== 21. ONE-CLICK COPY BUTTONS =====
+    document.querySelectorAll('.copy-action-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const text = btn.getAttribute('data-copy-text') || '';
+            const label = btn.getAttribute('data-copy-label') || 'Copied!';
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => showToast(label, false)).catch(() => showToast(label, false));
+            } else {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                showToast(label, false);
+            }
+        });
+    });
+
+    // ===== 22. LIVE IST CENTER OPEN / CLOSED STATUS =====
+    function updateOpenStatus() {
+        const statusContact = document.getElementById('live-open-status');
+        const statusLoc = document.getElementById('live-open-status-loc');
+        if (!statusContact && !statusLoc) return;
+
+        try {
+            const now = new Date();
+            const istParts = new Intl.DateTimeFormat('en-US', {
+                timeZone: 'Asia/Kolkata',
+                weekday: 'short',
+                hour: 'numeric',
+                minute: 'numeric',
+                hour12: false
+            }).formatToParts(now);
+
+            const dayStr = istParts.find(p => p.type === 'weekday')?.value || 'Mon';
+            const hour = parseInt(istParts.find(p => p.type === 'hour')?.value || '10', 10);
+            const minute = parseInt(istParts.find(p => p.type === 'minute')?.value || '0', 10);
+            const mins = hour * 60 + minute;
+
+            const isSun = dayStr === 'Sun';
+            const isOpen = isSun ? (mins >= 480 && mins < 780) : (mins >= 450 && mins < 1230); // Sun 8AM-1PM, Mon-Sat 7:30AM-8:30PM
+
+            if (statusContact) {
+                if (isOpen) {
+                    statusContact.textContent = isSun ? 'Open Now (until 1:00 PM)' : 'Open Now (until 8:30 PM)';
+                    statusContact.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-green-100 text-green-800';
+                } else {
+                    statusContact.textContent = 'Closed Now';
+                    statusContact.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800';
+                }
+            }
+            if (statusLoc) {
+                if (isOpen) {
+                    statusLoc.innerHTML = '<i class="fas fa-circle text-[9px] mr-1"></i> Open Now';
+                    statusLoc.className = 'text-green-700 font-bold';
+                } else {
+                    statusLoc.innerHTML = '<i class="fas fa-clock text-xs mr-1"></i> Opens Next Business Day';
+                    statusLoc.className = 'text-amber-700 font-bold';
+                }
+            }
+        } catch (err) {
+            // Leave static fallback text untouched if Intl fails
+        }
+    }
+    updateOpenStatus();
 });

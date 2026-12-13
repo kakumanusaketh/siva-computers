@@ -1,0 +1,7 @@
+# robots.txt for Siva Type & Computers (Piduguralla)
+User-agent: *
+Allow: /
+Disallow: /scratch/
+
+# Sitemap location
+Sitemap: https://sivatypecomputers.in/sitemap.xml

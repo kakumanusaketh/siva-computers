@@ -605,3 +605,85 @@ font {
     border-color: #475569 !important;
     color: #e2e8f0 !important;
 }
+
+
+/* ========== MOBILE VIEW OVERFLOW FIX & ERGONOMIC POLISH (PC UNCHANGED) ========== */
+html,
+body {
+    max-width: 100%;
+    overflow-x: clip;
+}
+
+main,
+section,
+header,
+footer {
+    max-width: 100%;
+}
+
+/* Prevent horizontal AOS slide offsets from widening mobile/tablet viewport */
+@media (max-width: 1023px) {
+    [data-aos="fade-left"],
+    [data-aos="fade-right"] {
+        transform: none !important;
+        opacity: 1 !important;
+    }
+
+    /* Prevent long select options or inputs from pushing container wider than screen */
+    select,
+    input,
+    textarea,
+    iframe {
+        max-width: 100% !important;
+        min-width: 0 !important;
+    }
+}
+
+/* Mobile bottom dock dark mode support */
+.dark #mobile-bottom-dock {
+    background-color: rgba(17, 24, 39, 0.96) !important;
+    border-color: #374151 !important;
+}
+
+.dark #mobile-quick-nav a {
+    background-color: #1f2937 !important;
+    border-color: #374151 !important;
+    color: #e5e7eb !important;
+}
+
+
+/* Interactive Checklist & Toast Dark Mode */
+.dark #doc-checklist-widget {
+    background-color: #1e293b !important;
+    border-color: #334155 !important;
+}
+
+.dark #doc-checklist-panel {
+    background-color: #0f172a !important;
+    border-color: #334155 !important;
+}
+
+.dark .doc-tab-btn:not(.active),
+.dark .csc-filter-btn:not(.active) {
+    background-color: #334155 !important;
+    color: #e2e8f0 !important;
+    border-color: #475569 !important;
+}
+
+.dark .doc-tab-btn.active,
+.dark .csc-filter-btn.active {
+    background-color: #1e40af !important;
+    color: #ffffff !important;
+}
+
+.dark #doc-panel-badge {
+    background-color: #1e293b !important;
+    color: #93c5fd !important;
+    border-color: #334155 !important;
+}
+
+.dark .copy-action-btn {
+    background-color: #1e293b !important;
+    border-color: #475569 !important;
+    color: #93c5fd !important;
+}
